@@ -44,6 +44,28 @@ export class PullRequestHandlers {
     private username: string
   ) {}
 
+  private mapCloudReviewerIdentifier(identifier: string): { uuid: string } | { account_id: string } {
+    const trimmed = identifier.trim();
+
+    // Bitbucket Cloud docs prefer UUID reviewer objects; accept either with or without braces.
+    if (/^\{[0-9a-fA-F-]{36}\}$/.test(trimmed)) {
+      return { uuid: trimmed };
+    }
+    if (/^[0-9a-fA-F-]{36}$/.test(trimmed)) {
+      return { uuid: `{${trimmed}}` };
+    }
+
+    // Common account_id shape includes a colon (e.g. "557058:xxxx").
+    if (trimmed.includes(':')) {
+      return { account_id: trimmed };
+    }
+
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid Bitbucket Cloud reviewer identifier: "${identifier}". Use a UUID (preferred, with or without braces) or an account_id. Plain usernames are not supported for Bitbucket Cloud.`
+    );
+  }
+
   private async getFilteredPullRequestDiff(
     workspace: string,
     repository: string,
@@ -317,7 +339,7 @@ export class PullRequestHandlers {
             }
           },
           close_source_branch: close_source_branch || false,
-          reviewers: reviewers?.map(r => ({ username: r })) || []
+          reviewers: reviewers?.map(r => this.mapCloudReviewerIdentifier(r)) || []
         };
       }
 
@@ -415,7 +437,7 @@ export class PullRequestHandlers {
           };
         }
         if (reviewers !== undefined) {
-          requestBody.reviewers = reviewers.map(r => ({ username: r }));
+          requestBody.reviewers = reviewers.map(r => this.mapCloudReviewerIdentifier(r));
         }
       }
 

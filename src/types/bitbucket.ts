@@ -134,6 +134,7 @@ export interface BitbucketCloudPullRequest {
   state: string;
   author: {
     display_name: string;
+    uuid?: string;
     account_id: string;
   };
   source: {
@@ -154,11 +155,13 @@ export interface BitbucketCloudPullRequest {
   };
   reviewers: Array<{
     display_name: string;
+    uuid?: string;
     account_id: string;
   }>;
   participants: Array<{
     user: {
       display_name: string;
+      uuid?: string;
       account_id: string;
     };
     role: string;
@@ -183,6 +186,7 @@ export interface BitbucketCloudPullRequest {
   close_source_branch: boolean;
   closed_by?: {
     display_name: string;
+    uuid?: string;
     account_id: string;
   };
 }

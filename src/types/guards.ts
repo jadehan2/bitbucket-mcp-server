@@ -47,7 +47,7 @@ export const isCreatePullRequestArgs = (
   typeof args.source_branch === 'string' &&
   typeof args.destination_branch === 'string' &&
   (args.description === undefined || typeof args.description === 'string') &&
-  (args.reviewers === undefined || Array.isArray(args.reviewers)) &&
+  (args.reviewers === undefined || (Array.isArray(args.reviewers) && args.reviewers.every((r: any) => typeof r === 'string'))) &&
   (args.close_source_branch === undefined || typeof args.close_source_branch === 'boolean');
 
 export const isUpdatePullRequestArgs = (
@@ -69,7 +69,7 @@ export const isUpdatePullRequestArgs = (
   (args.title === undefined || typeof args.title === 'string') &&
   (args.description === undefined || typeof args.description === 'string') &&
   (args.destination_branch === undefined || typeof args.destination_branch === 'string') &&
-  (args.reviewers === undefined || Array.isArray(args.reviewers));
+  (args.reviewers === undefined || (Array.isArray(args.reviewers) && args.reviewers.every((r: any) => typeof r === 'string')));
 
 export const isAddCommentArgs = (
   args: any

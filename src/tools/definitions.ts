@@ -81,7 +81,7 @@ export const toolDefinitions: ToolDefinition[] = [
         reviewers: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Reviewer usernames (optional)',
+          description: 'Reviewers (optional). Bitbucket Cloud: UUID (preferred, with or without braces) or account_id only. Bitbucket Server: username.',
         },
         close_source_branch: {
           type: 'boolean',
@@ -108,7 +108,7 @@ export const toolDefinitions: ToolDefinition[] = [
         reviewers: {
           type: 'array',
           items: { type: 'string' },
-          description: 'New reviewer list. Replaces existing reviewers but preserves approval status. Omit to keep existing reviewers (optional)',
+          description: 'New reviewer list. Bitbucket Cloud: UUID (preferred, with or without braces) or account_id only. Bitbucket Server: username. Replaces existing reviewers but preserves approval status. Omit to keep existing reviewers (optional)',
         },
       },
       required: ['workspace', 'repository', 'pull_request_id'],

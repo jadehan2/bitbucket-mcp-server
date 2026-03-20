@@ -41,3 +41,6 @@ test-api.js
 RELOAD_INSTRUCTIONS.md
 personal-notes.md
 currentTask.yml
+
+# Environment variables
+.env.bitbucket

@@ -56,12 +56,16 @@ export class FileHandlers {
         response = await this.apiClient.makeRequest<any>('get', apiPath, undefined, { params });
       } else {
         // Bitbucket Cloud API
-        const branchOrDefault = branch || 'HEAD';
+        const branchOrDefault = branch || await this.apiClient.getDefaultBranch(workspace, repository);
         apiPath = `/repositories/${workspace}/${repository}/src/${branchOrDefault}`;
         if (dirPath) {
           apiPath += `/${dirPath}`;
         }
-        
+        // Trailing slash required for directory listing on Cloud
+        if (!apiPath.endsWith('/')) {
+          apiPath += '/';
+        }
+
         response = await this.apiClient.makeRequest<any>('get', apiPath);
       }
 
@@ -187,11 +191,11 @@ export class FileHandlers {
         fileContent = response;
       } else {
         // Bitbucket Cloud - first get metadata
-        const branchOrDefault = branch || 'HEAD';
+        const branchOrDefault = branch || await this.apiClient.getDefaultBranch(workspace, repository);
         const metaPath = `/repositories/${workspace}/${repository}/src/${branchOrDefault}/${file_path}`;
-        
+
         const metadataResponse = await this.apiClient.makeRequest<BitbucketCloudFileMetadata>('get', metaPath);
-        
+
         fileMetadata = {
           size: metadataResponse.size,
           encoding: metadataResponse.encoding,
@@ -219,14 +223,23 @@ export class FileHandlers {
         }
 
         // Follow the download link to get actual content
-        const downloadUrl = metadataResponse.links.download.href;
-        const downloadResponse = await this.apiClient.makeRequest<any>('get', downloadUrl, undefined, {
-          baseURL: '', // Use full URL
-          responseType: 'text',
-          headers: { 'Accept': 'text/plain' }
-        });
-        
-        fileContent = downloadResponse;
+        const downloadUrl = metadataResponse.links?.download?.href;
+        if (downloadUrl) {
+          const downloadResponse = await this.apiClient.makeRequest<any>('get', downloadUrl, undefined, {
+            baseURL: '', // Use full URL
+            responseType: 'text',
+            headers: { 'Accept': 'text/plain' }
+          });
+          fileContent = downloadResponse;
+        } else {
+          // Fallback: read raw content from escaped path
+          const commit = metadataResponse.commit?.hash || branchOrDefault;
+          const rawPath = `/repositories/${workspace}/${repository}/src/${commit}/${file_path}`;
+          fileContent = await this.apiClient.makeRequest<any>('get', rawPath, undefined, {
+            responseType: 'text',
+            headers: { 'Accept': 'text/plain' }
+          });
+        }
       }
 
       // Apply line filtering if requested
@@ -391,7 +404,7 @@ export class FileHandlers {
       } else {
         // Bitbucket Cloud - need to recursively traverse directories
         // For now, use the src endpoint with max_depth
-        const branchOrDefault = branch || 'HEAD';
+        const branchOrDefault = branch || await this.apiClient.getDefaultBranch(workspace, repository);
         let apiPath = `/repositories/${workspace}/${repository}/src/${branchOrDefault}`;
         if (searchPath) {
           apiPath += `/${searchPath}`;

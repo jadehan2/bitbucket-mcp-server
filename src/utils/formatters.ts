@@ -112,7 +112,7 @@ export function formatCloudPRListItem(pr: BitbucketCloudPullRequest): any {
     destination_branch: pr.destination.branch.name,
     updated_on: new Date(pr.updated_on).toLocaleString(),
     web_url: pr.links.html.href,
-    reviewers: pr.reviewers.map(r => r.display_name),
+    reviewers: (pr.reviewers || []).map(r => r.display_name),
   };
 }
 

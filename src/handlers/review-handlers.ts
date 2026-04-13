@@ -250,12 +250,12 @@ export class ReviewHandlers {
           ],
         };
       } else {
-        // Bitbucket Cloud API - keep text/plain for now (different API structure)
+        // Bitbucket Cloud API - returns 302 redirect, need auth-preserving follow
         apiPath = `/repositories/${workspace}/${repository}/pullrequests/${pull_request_id}/diff`;
         config.params = { context: context_lines };
         config.headers = { 'Accept': 'text/plain' };
 
-        const rawDiff = await this.apiClient.makeRequest<string>('get', apiPath, undefined, config);
+        const rawDiff = await this.apiClient.getFollowingRedirects<string>(apiPath, config);
 
         // Check if filtering is needed
         const needsFiltering = file_path || include_patterns || exclude_patterns;

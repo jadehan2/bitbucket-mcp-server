@@ -81,14 +81,16 @@ export class PullRequestHandlers {
       apiPath = `/rest/api/1.0/projects/${workspace}/repos/${repository}/pull-requests/${pullRequestId}/diff`;
       config.params = { contextLines };
     } else {
-      // Bitbucket Cloud API
+      // Bitbucket Cloud API — returns 302 redirect, need auth-preserving follow
       apiPath = `/repositories/${workspace}/${repository}/pullrequests/${pullRequestId}/diff`;
       config.params = { context: contextLines };
     }
 
     config.headers = { 'Accept': 'text/plain' };
-    
-    const rawDiff = await this.apiClient.makeRequest<string>('get', apiPath, undefined, config);
+
+    const rawDiff = this.apiClient.getIsServer()
+      ? await this.apiClient.makeRequest<string>('get', apiPath, undefined, config)
+      : await this.apiClient.getFollowingRedirects<string>(apiPath, config);
 
     const diffParser = new DiffParser();
     const sections = diffParser.parseDiffIntoSections(rawDiff);

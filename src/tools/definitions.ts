@@ -7,7 +7,10 @@ export type ToolGroup =
   | 'branches'
   | 'files'
   | 'search'
-  | 'discovery';
+  | 'discovery'
+  | 'pipelines'
+  | 'tags'
+  | 'restrictions';
 
 export type ToolAvailability = 'both' | 'server_only';
 
@@ -594,6 +597,226 @@ export const toolDefinitions: ToolDefinition[] = [
         start: START,
       },
       required: [],
+    },
+  },
+  {
+    name: 'get_repository',
+    description: 'Get details for a single repository (slug, description, mainbranch, clone links, etc.)',
+    group: 'discovery',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: { workspace: W, repository: R },
+      required: ['workspace', 'repository'],
+    },
+  },
+
+  // ── COMMITS (standalone) ──────────────────────────────────────────────────
+  {
+    name: 'compare_commits',
+    description: 'Compare two refs (branches, tags, commits). Returns commit list between them plus the unified diff. Use for mainline…release style reviews.',
+    group: 'commits',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        from: { type: 'string', description: 'Base ref (branch, tag, or commit) — commits reachable from `to` but not `from` are returned' },
+        to: { type: 'string', description: 'Head ref (branch, tag, or commit)' },
+        context_lines: { type: 'number', description: 'Context lines around each hunk (default: 3)' },
+        include_patterns: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Glob patterns to include, e.g. ["*.ts", "src/**/*.js"] (optional)',
+        },
+        exclude_patterns: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Glob patterns to exclude, e.g. ["*.lock", "*.svg"] (optional)',
+        },
+        file_path: { type: 'string', description: 'Restrict to a specific file path (optional)' },
+      },
+      required: ['workspace', 'repository', 'from', 'to'],
+    },
+  },
+  {
+    name: 'list_commits',
+    description: 'List commits in a repository with optional branch/include/exclude filters (repository-wide; for a single branch consider list_branch_commits)',
+    group: 'commits',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        branch: { type: 'string', description: 'Branch name (shortcut; equivalent to include=[branch])' },
+        include: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Refs to include (Cloud only); commits reachable from any of them',
+        },
+        exclude: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Refs to exclude (Cloud only); subtracts commits reachable from them',
+        },
+        limit: LIMIT,
+        start: START,
+      },
+      required: ['workspace', 'repository'],
+    },
+  },
+  {
+    name: 'get_commit',
+    description: 'Get details for a single commit by hash',
+    group: 'commits',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        commit: { type: 'string', description: 'Commit hash (full or abbreviated)' },
+      },
+      required: ['workspace', 'repository', 'commit'],
+    },
+  },
+
+  // ── PIPELINES (Cloud only) ────────────────────────────────────────────────
+  {
+    name: 'trigger_pipeline',
+    description: 'Trigger a Bitbucket Cloud pipeline on a branch, commit, or tag. Optionally select a custom pipeline definition and set variables.',
+    group: 'pipelines',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        branch: { type: 'string', description: 'Branch name (provide branch, commit, or tag)' },
+        commit: { type: 'string', description: 'Commit hash (can be combined with branch)' },
+        tag: { type: 'string', description: 'Tag name' },
+        pipeline_name: { type: 'string', description: 'Custom pipeline selector pattern defined in bitbucket-pipelines.yml (optional)' },
+        variables: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              key: { type: 'string' },
+              value: { type: 'string' },
+              secured: { type: 'boolean' },
+            },
+            required: ['key', 'value'],
+          },
+          description: 'Pipeline variables (optional)',
+        },
+      },
+      required: ['workspace', 'repository'],
+    },
+  },
+  {
+    name: 'list_pipelines',
+    description: 'List Bitbucket Cloud pipelines with optional filters',
+    group: 'pipelines',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        status: { type: 'string', description: 'Filter by state name, e.g. IN_PROGRESS, COMPLETED, FAILED (optional)' },
+        target_branch: { type: 'string', description: 'Filter by target branch name (optional)' },
+        trigger_type: { type: 'string', description: 'Filter by trigger type, e.g. PUSH, MANUAL (optional)' },
+        sort: { type: 'string', description: 'Sort expression, default "-created_on" (newest first)' },
+        limit: LIMIT,
+        start: START,
+      },
+      required: ['workspace', 'repository'],
+    },
+  },
+  {
+    name: 'get_pipeline',
+    description: 'Get a Bitbucket Cloud pipeline by UUID (with optional step list)',
+    group: 'pipelines',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        pipeline_uuid: { type: 'string', description: 'Pipeline UUID (with or without braces)' },
+        include_steps: { type: 'boolean', description: 'Include step list (default: true)' },
+      },
+      required: ['workspace', 'repository', 'pipeline_uuid'],
+    },
+  },
+  {
+    name: 'get_pipeline_logs',
+    description: 'Get the raw log output for a pipeline step. Returns the last max_bytes characters if the log is large.',
+    group: 'pipelines',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        pipeline_uuid: { type: 'string', description: 'Pipeline UUID' },
+        step_uuid: { type: 'string', description: 'Step UUID' },
+        max_bytes: { type: 'number', description: 'Tail size cap for the returned log (default: 200000)' },
+      },
+      required: ['workspace', 'repository', 'pipeline_uuid', 'step_uuid'],
+    },
+  },
+
+  // ── TAGS ──────────────────────────────────────────────────────────────────
+  {
+    name: 'create_tag',
+    description: 'Create a Git tag pointing at a specific commit',
+    group: 'tags',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        tag_name: { type: 'string', description: 'Tag name (e.g. release/2026-04-24)' },
+        commit: { type: 'string', description: 'Commit hash the tag should point to' },
+        message: { type: 'string', description: 'Annotation message (optional; creates annotated tag when provided)' },
+      },
+      required: ['workspace', 'repository', 'tag_name', 'commit'],
+    },
+  },
+
+  // ── BRANCH RESTRICTIONS (Cloud only) ──────────────────────────────────────
+  {
+    name: 'create_branch_restriction',
+    description: 'Create a branch restriction rule (push/merge/delete/force prevention, merge checks). Bitbucket Cloud only.',
+    group: 'restrictions',
+    availability: 'both',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace: W,
+        repository: R,
+        kind: {
+          type: 'string',
+          description: 'Restriction kind (e.g. push, force, delete, require_approvals_to_merge, require_passing_builds_to_merge, require_default_reviewer_approvals_to_merge, require_tasks_to_be_completed, restrict_merges)',
+        },
+        pattern: { type: 'string', description: 'Branch glob pattern, e.g. "main", "release/*"' },
+        users: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'User UUIDs allowed to bypass (optional)',
+        },
+        groups: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Group slugs allowed to bypass (optional)',
+        },
+        value: { type: 'number', description: 'Numeric value for rules that take one (e.g. required approval count)' },
+      },
+      required: ['workspace', 'repository', 'kind', 'pattern'],
     },
   },
 ];

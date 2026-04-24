@@ -15,6 +15,10 @@ import { ReviewHandlers } from './handlers/review-handlers.js';
 import { FileHandlers } from './handlers/file-handlers.js';
 import { SearchHandlers } from './handlers/search-handlers.js';
 import { ProjectHandlers } from './handlers/project-handlers.js';
+import { PipelineHandlers } from './handlers/pipeline-handlers.js';
+import { CommitHandlers } from './handlers/commit-handlers.js';
+import { TagHandlers } from './handlers/tag-handlers.js';
+import { BranchRestrictionHandlers } from './handlers/branch-restriction-handlers.js';
 import { toolDefinitions, ToolGroup } from './tools/definitions.js';
 
 // Get environment variables
@@ -44,12 +48,16 @@ class BitbucketMCPServer {
   private fileHandlers: FileHandlers;
   private searchHandlers: SearchHandlers;
   private projectHandlers: ProjectHandlers;
+  private pipelineHandlers: PipelineHandlers;
+  private commitHandlers: CommitHandlers;
+  private tagHandlers: TagHandlers;
+  private branchRestrictionHandlers: BranchRestrictionHandlers;
 
   constructor() {
     this.server = new Server(
       {
         name: 'bitbucket-mcp-server',
-        version: '2.0.1',
+        version: '2.1.0',
       },
       {
         capabilities: {
@@ -77,6 +85,10 @@ class BitbucketMCPServer {
     this.fileHandlers = new FileHandlers(this.apiClient, BITBUCKET_BASE_URL);
     this.searchHandlers = new SearchHandlers(this.apiClient, BITBUCKET_BASE_URL);
     this.projectHandlers = new ProjectHandlers(this.apiClient, BITBUCKET_BASE_URL);
+    this.pipelineHandlers = new PipelineHandlers(this.apiClient);
+    this.commitHandlers = new CommitHandlers(this.apiClient);
+    this.tagHandlers = new TagHandlers(this.apiClient);
+    this.branchRestrictionHandlers = new BranchRestrictionHandlers(this.apiClient);
 
     this.setupToolHandlers();
 
@@ -179,6 +191,34 @@ class BitbucketMCPServer {
           return this.projectHandlers.handleListProjects(request.params.arguments);
         case 'list_repositories':
           return this.projectHandlers.handleListRepositories(request.params.arguments);
+        case 'get_repository':
+          return this.projectHandlers.handleGetRepository(request.params.arguments);
+
+        // Commit tools
+        case 'compare_commits':
+          return this.commitHandlers.handleCompareCommits(request.params.arguments);
+        case 'list_commits':
+          return this.commitHandlers.handleListCommits(request.params.arguments);
+        case 'get_commit':
+          return this.commitHandlers.handleGetCommit(request.params.arguments);
+
+        // Pipeline tools
+        case 'trigger_pipeline':
+          return this.pipelineHandlers.handleTriggerPipeline(request.params.arguments);
+        case 'list_pipelines':
+          return this.pipelineHandlers.handleListPipelines(request.params.arguments);
+        case 'get_pipeline':
+          return this.pipelineHandlers.handleGetPipeline(request.params.arguments);
+        case 'get_pipeline_logs':
+          return this.pipelineHandlers.handleGetPipelineLogs(request.params.arguments);
+
+        // Tag tools
+        case 'create_tag':
+          return this.tagHandlers.handleCreateTag(request.params.arguments);
+
+        // Branch restriction tools
+        case 'create_branch_restriction':
+          return this.branchRestrictionHandlers.handleCreateBranchRestriction(request.params.arguments);
 
         default:
           throw new McpError(

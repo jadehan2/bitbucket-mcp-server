@@ -565,3 +565,192 @@ export const isConvertPrItemArgs = (
   typeof args.pull_request_id === 'number' &&
   typeof args.id === 'number' &&
   (args.direction === 'to_task' || args.direction === 'to_comment');
+
+// ── Pipeline type guards ───────────────────────────────────────────────────
+export const isTriggerPipelineArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  branch?: string;
+  commit?: string;
+  tag?: string;
+  pipeline_name?: string;
+  variables?: { key: string; value: string; secured?: boolean }[];
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  (args.branch === undefined || typeof args.branch === 'string') &&
+  (args.commit === undefined || typeof args.commit === 'string') &&
+  (args.tag === undefined || typeof args.tag === 'string') &&
+  (args.pipeline_name === undefined || typeof args.pipeline_name === 'string') &&
+  (args.variables === undefined || (Array.isArray(args.variables) && args.variables.every((v: any) =>
+    v && typeof v === 'object' && typeof v.key === 'string' && typeof v.value === 'string' &&
+    (v.secured === undefined || typeof v.secured === 'boolean'))));
+
+export const isListPipelinesArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  status?: string;
+  target_branch?: string;
+  trigger_type?: string;
+  sort?: string;
+  limit?: number;
+  start?: number;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  (args.status === undefined || typeof args.status === 'string') &&
+  (args.target_branch === undefined || typeof args.target_branch === 'string') &&
+  (args.trigger_type === undefined || typeof args.trigger_type === 'string') &&
+  (args.sort === undefined || typeof args.sort === 'string') &&
+  (args.limit === undefined || typeof args.limit === 'number') &&
+  (args.start === undefined || typeof args.start === 'number');
+
+export const isGetPipelineArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  pipeline_uuid: string;
+  include_steps?: boolean;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  typeof args.pipeline_uuid === 'string' &&
+  (args.include_steps === undefined || typeof args.include_steps === 'boolean');
+
+export const isGetPipelineLogsArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  pipeline_uuid: string;
+  step_uuid: string;
+  max_bytes?: number;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  typeof args.pipeline_uuid === 'string' &&
+  typeof args.step_uuid === 'string' &&
+  (args.max_bytes === undefined || typeof args.max_bytes === 'number');
+
+// ── Commit / compare type guards ──────────────────────────────────────────
+export const isCompareCommitsArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  from: string;
+  to: string;
+  context_lines?: number;
+  include_patterns?: string[];
+  exclude_patterns?: string[];
+  file_path?: string;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  typeof args.from === 'string' &&
+  typeof args.to === 'string' &&
+  (args.context_lines === undefined || typeof args.context_lines === 'number') &&
+  (args.include_patterns === undefined || (Array.isArray(args.include_patterns) && args.include_patterns.every((p: any) => typeof p === 'string'))) &&
+  (args.exclude_patterns === undefined || (Array.isArray(args.exclude_patterns) && args.exclude_patterns.every((p: any) => typeof p === 'string'))) &&
+  (args.file_path === undefined || typeof args.file_path === 'string');
+
+export const isListCommitsArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  branch?: string;
+  include?: string[];
+  exclude?: string[];
+  limit?: number;
+  start?: number;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  (args.branch === undefined || typeof args.branch === 'string') &&
+  (args.include === undefined || (Array.isArray(args.include) && args.include.every((p: any) => typeof p === 'string'))) &&
+  (args.exclude === undefined || (Array.isArray(args.exclude) && args.exclude.every((p: any) => typeof p === 'string'))) &&
+  (args.limit === undefined || typeof args.limit === 'number') &&
+  (args.start === undefined || typeof args.start === 'number');
+
+export const isGetCommitArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  commit: string;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  typeof args.commit === 'string';
+
+// ── Tag type guards ───────────────────────────────────────────────────────
+export const isCreateTagArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  tag_name: string;
+  commit: string;
+  message?: string;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  typeof args.tag_name === 'string' &&
+  typeof args.commit === 'string' &&
+  (args.message === undefined || typeof args.message === 'string');
+
+// ── Branch restriction type guards ────────────────────────────────────────
+export const isCreateBranchRestrictionArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+  kind: string;
+  pattern: string;
+  users?: string[];
+  groups?: string[];
+  value?: number;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string' &&
+  typeof args.kind === 'string' &&
+  typeof args.pattern === 'string' &&
+  (args.users === undefined || (Array.isArray(args.users) && args.users.every((u: any) => typeof u === 'string'))) &&
+  (args.groups === undefined || (Array.isArray(args.groups) && args.groups.every((g: any) => typeof g === 'string'))) &&
+  (args.value === undefined || typeof args.value === 'number');
+
+// ── Repository type guards ────────────────────────────────────────────────
+export const isGetRepositoryArgs = (
+  args: any
+): args is {
+  workspace: string;
+  repository: string;
+} =>
+  typeof args === 'object' &&
+  args !== null &&
+  typeof args.workspace === 'string' &&
+  typeof args.repository === 'string';

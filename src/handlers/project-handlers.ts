@@ -2,7 +2,8 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { BitbucketApiClient } from '../utils/api-client.js';
 import {
   isListProjectsArgs,
-  isListRepositoriesArgs
+  isListRepositoriesArgs,
+  isGetRepositoryArgs
 } from '../types/guards.js';
 import {
   BitbucketServerProject,
@@ -231,6 +232,83 @@ export class ProjectHandlers {
       };
     } catch (error) {
       return this.apiClient.handleApiError(error, workspace ? `listing repositories in ${workspace}` : 'listing repositories');
+    }
+  }
+
+  async handleGetRepository(args: any) {
+    if (!isGetRepositoryArgs(args)) {
+      throw new McpError(
+        ErrorCode.InvalidParams,
+        'Invalid arguments for get_repository'
+      );
+    }
+
+    const { workspace, repository } = args;
+    const isServer = this.apiClient.getIsServer();
+
+    try {
+      if (isServer) {
+        const apiPath = `/rest/api/1.0/projects/${workspace}/repos/${repository}`;
+        const repo = await this.apiClient.makeRequest<BitbucketServerRepository>('get', apiPath);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  slug: repo.slug,
+                  name: repo.name,
+                  description: repo.description || '',
+                  project_key: repo.project.key,
+                  project_name: repo.project.name,
+                  is_public: repo.public,
+                  url: `${this.baseUrl}/projects/${repo.project.key}/repos/${repo.slug}`,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      const apiPath = `/repositories/${workspace}/${repository}`;
+      const repo = await this.apiClient.makeRequest<any>('get', apiPath);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                slug: repo.slug,
+                uuid: repo.uuid,
+                name: repo.name,
+                full_name: repo.full_name,
+                description: repo.description || '',
+                language: repo.language,
+                is_private: repo.is_private,
+                size: repo.size,
+                mainbranch: repo.mainbranch?.name,
+                project_key: repo.project?.key,
+                project_name: repo.project?.name,
+                scm: repo.scm,
+                created_on: repo.created_on,
+                updated_on: repo.updated_on,
+                url: repo.links?.html?.href,
+                clone_https: repo.links?.clone?.find((l: any) => l.name === 'https')?.href,
+                clone_ssh: repo.links?.clone?.find((l: any) => l.name === 'ssh')?.href,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return this.apiClient.handleApiError(
+        error,
+        `getting repository ${workspace}/${repository}`
+      );
     }
   }
 }

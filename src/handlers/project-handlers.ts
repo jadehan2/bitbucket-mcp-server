@@ -67,7 +67,8 @@ export class ProjectHandlers {
         }
       } else {
         // Bitbucket Cloud API
-        apiPath = `/workspaces`;
+        // GET /workspaces was removed from the Cloud API (404 "Not found"); /user/workspaces replaces it
+        apiPath = `/user/workspaces`;
         params = {
           pagelen: limit,
           page: Math.floor(start / limit) + 1
@@ -76,13 +77,18 @@ export class ProjectHandlers {
         // Cloud uses workspaces, not projects exactly
         const response = await this.apiClient.makeRequest<any>('get', apiPath, undefined, { params });
 
-        projects = (response.values || []).map((workspace: any) => ({
-          key: workspace.slug,
-          name: workspace.name,
-          description: '',
-          type: 'WORKSPACE',
-          url: workspace.links.html.href
-        }));
+        // Each item is a workspace_access object: { administrator, workspace: { slug, name, links } }
+        projects = (response.values || []).map((item: any) => {
+          const workspace = item.workspace || item;
+          return {
+            key: workspace.slug,
+            name: workspace.name,
+            description: '',
+            type: 'WORKSPACE',
+            url: workspace.links?.html?.href || `https://bitbucket.org/${workspace.slug}`,
+            ...(item.administrator !== undefined ? { administrator: item.administrator } : {})
+          };
+        });
 
         totalCount = response.size || projects.length;
         if (response.next) {

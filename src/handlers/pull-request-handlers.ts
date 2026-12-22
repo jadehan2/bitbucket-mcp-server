@@ -638,7 +638,9 @@ export class PullRequestHandlers {
         apiPath = `/repositories/${workspace}/${repository}/pullrequests/${pull_request_id}/merge`;
         
         if (merge_strategy) {
-          requestBody.merge_strategy = merge_strategy;
+          // Cloud accepts snake_case values (merge_commit, fast_forward, ...).
+          // Older tool descriptions advertised hyphenated values; convert them so those calls keep working.
+          requestBody.merge_strategy = String(merge_strategy).replace(/-/g, '_');
         }
         if (close_source_branch !== undefined) {
           requestBody.close_source_branch = close_source_branch;

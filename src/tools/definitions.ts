@@ -23,7 +23,7 @@ export interface ToolDefinition {
 }
 
 // Shared parameter definitions — reused across tools to avoid repetition
-const W = { type: 'string', description: 'Project key (e.g., PROJ)' };
+const W = { type: 'string', description: 'Cloud: workspace slug (e.g., my-workspace). Server: project key (e.g., PROJ)' };
 const R = { type: 'string', description: 'Repository slug (e.g., my-repo)' };
 const PRID = { type: 'number', description: 'Pull request ID' };
 const TASK_ID = { type: 'number', description: 'Task ID' };
@@ -130,8 +130,8 @@ export const toolDefinitions: ToolDefinition[] = [
         pull_request_id: PRID,
         merge_strategy: {
           type: 'string',
-          description: 'Merge strategy (optional)',
-          enum: ['merge-commit', 'squash', 'fast-forward'],
+          description: 'Merge strategy (optional). Cloud default when omitted: merge_commit. Server ignores this field. Hyphenated legacy values (merge-commit, fast-forward) are converted to underscores.',
+          enum: ['merge_commit', 'squash', 'fast_forward', 'squash_fast_forward', 'rebase_fast_forward', 'rebase_merge'],
         },
         close_source_branch: { type: 'boolean', description: 'Close source branch after merge (optional)' },
         commit_message: { type: 'string', description: 'Custom merge commit message (optional)' },
@@ -159,7 +159,7 @@ export const toolDefinitions: ToolDefinition[] = [
   // ── PR_COMMENTS ───────────────────────────────────────────────────────────
   {
     name: 'add_comment',
-    description: 'Add a comment to a pull request. Supports general comments, threaded replies, inline comments on specific lines, and code suggestions. Use file_path + line_number for inline comments, or code_snippet to auto-detect the line.',
+    description: 'Add a comment to a pull request. Supports general comments, threaded replies, inline comments on specific lines, and code suggestions. Use file_path + line_number for inline comments, or file_path + code_snippet to auto-detect the line (code_snippet without file_path is ignored and a general comment is posted).',
     group: 'pr_comments',
     availability: 'both',
     inputSchema: {
@@ -179,7 +179,7 @@ export const toolDefinitions: ToolDefinition[] = [
         },
         suggestion: { type: 'string', description: 'Replacement code for a suggestion block. Requires file_path and line_number (optional)' },
         suggestion_end_line: { type: 'number', description: 'Last line to replace for multi-line suggestions (optional)' },
-        code_snippet: { type: 'string', description: 'Exact code text from the diff to auto-detect line number. Must match exactly including whitespace (optional)' },
+        code_snippet: { type: 'string', description: 'Exact code text from the diff to auto-detect line number. Requires file_path. Must match exactly including whitespace (optional)' },
         search_context: {
           type: 'object',
           properties: {
@@ -217,7 +217,7 @@ export const toolDefinitions: ToolDefinition[] = [
   // ── PR_REVIEW ─────────────────────────────────────────────────────────────
   {
     name: 'get_pull_request_diff',
-    description: 'Get the diff for a pull request with structured line-by-line information. Each line has source_line, destination_line, type (ADDED/REMOVED/CONTEXT), and content. For inline comments: use destination_line + ADDED/CONTEXT, or source_line + REMOVED.',
+    description: 'Get the diff for a pull request. Cloud: returns the raw unified diff text as `diff` (no per-line fields). Server: structured line-by-line information where each line has source_line, destination_line, type (ADDED/REMOVED/CONTEXT), and content; for inline comments use destination_line + ADDED/CONTEXT, or source_line + REMOVED.',
     group: 'pr_review',
     availability: 'both',
     inputSchema: {
@@ -270,7 +270,7 @@ export const toolDefinitions: ToolDefinition[] = [
         repository: R,
         pull_request_id: PRID,
         request_changes: { type: 'boolean', description: 'true to request changes, false to remove change request' },
-        comment: { type: 'string', description: 'Explanation for the review status (optional)' },
+        comment: { type: 'string', description: 'Explanation for the review status (optional). On Cloud it is posted only when request_changes is true' },
       },
       required: ['workspace', 'repository', 'pull_request_id', 'request_changes'],
     },
@@ -459,7 +459,7 @@ export const toolDefinitions: ToolDefinition[] = [
         workspace: W,
         repository: R,
         branch_name: { type: 'string', description: 'Branch name to delete' },
-        force: { type: 'boolean', description: 'Force delete even if not merged (default: false)' },
+        force: { type: 'boolean', description: 'Currently has no effect on either platform: the branch is deleted whether or not it is merged (optional)' },
       },
       required: ['workspace', 'repository', 'branch_name'],
     },
@@ -568,14 +568,14 @@ export const toolDefinitions: ToolDefinition[] = [
   // ── DISCOVERY ─────────────────────────────────────────────────────────────
   {
     name: 'list_projects',
-    description: 'List all accessible Bitbucket projects/workspaces with optional filtering',
+    description: 'List accessible Bitbucket projects (Server) or workspaces (Cloud). Filters apply on Server only',
     group: 'discovery',
     availability: 'both',
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Filter by project name (partial match, optional)' },
-        permission: { type: 'string', description: 'Filter by permission level, e.g. PROJECT_READ (optional)' },
+        name: { type: 'string', description: 'Filter by project name (partial match, optional). Server only; ignored on Cloud' },
+        permission: { type: 'string', description: 'Filter by permission level, e.g. PROJECT_READ (optional). Server only; ignored on Cloud' },
         limit: LIMIT,
         start: START,
       },
@@ -584,15 +584,15 @@ export const toolDefinitions: ToolDefinition[] = [
   },
   {
     name: 'list_repositories',
-    description: 'List repositories in a project or across all accessible projects',
+    description: 'List repositories in a workspace (Cloud: workspace required) or, on Server, in a project or across all accessible projects',
     group: 'discovery',
     availability: 'both',
     inputSchema: {
       type: 'object',
       properties: {
-        workspace: { type: 'string', description: 'Project key to filter repositories (optional, lists all if omitted)' },
-        name: { type: 'string', description: 'Filter by repository name (partial match, optional)' },
-        permission: { type: 'string', description: 'Filter by permission level, e.g. REPO_READ (optional)' },
+        workspace: { type: 'string', description: 'Cloud: workspace slug, REQUIRED (the call fails without it). Server: project key, optional (lists all if omitted)' },
+        name: { type: 'string', description: 'Filter by repository name (partial match, optional). Server only; ignored on Cloud' },
+        permission: { type: 'string', description: 'Filter by permission level, e.g. REPO_READ (optional). Server only; ignored on Cloud' },
         limit: LIMIT,
         start: START,
       },
@@ -650,7 +650,7 @@ export const toolDefinitions: ToolDefinition[] = [
       properties: {
         workspace: W,
         repository: R,
-        branch: { type: 'string', description: 'Branch name (shortcut; equivalent to include=[branch])' },
+        branch: { type: 'string', description: 'Branch name (shortcut; equivalent to include=[branch]). Ignored when include is also passed' },
         include: {
           type: 'array',
           items: { type: 'string' },
@@ -696,7 +696,7 @@ export const toolDefinitions: ToolDefinition[] = [
         repository: R,
         branch: { type: 'string', description: 'Branch name (provide branch, commit, or tag)' },
         commit: { type: 'string', description: 'Commit hash (can be combined with branch)' },
-        tag: { type: 'string', description: 'Tag name' },
+        tag: { type: 'string', description: 'Tag name. When given, branch and commit are ignored' },
         pipeline_name: { type: 'string', description: 'Custom pipeline selector pattern defined in bitbucket-pipelines.yml (optional)' },
         variables: {
           type: 'array',
